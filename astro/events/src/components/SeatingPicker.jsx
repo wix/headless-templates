@@ -9,6 +9,7 @@ import {
   getPlaceSelectionInvoice,
   getPlaceSelectionQuantity,
   getPlaceSelectionReservationLines,
+  getCategoryColors,
   getPlaceSelectionSubtotal,
   getPlaces,
   getPlanStock,
@@ -16,6 +17,7 @@ import {
   getReservationErrorCode,
   getSeatingPlanExternalId,
   getSelectedPlanPlaceIds,
+  getTicketDefinitionColors,
   isAvailabilityError,
   isDonation,
   normalizePrice,
@@ -24,12 +26,13 @@ import {
   setPlacePricingOption,
   setPlaceQuantity,
 } from '@wix/events-registration-core';
-import { categoryColors, placeLabel, placesById, ticketColors } from '../utils/seating';
+import { placeLabel, placesById } from '../utils/seating';
 import { issueMessage, money, priceLabel, reservationMessage, saleLabel } from '../utils/tickets';
 import TotalRows from './TotalRows.jsx';
 
+// A category the organizer left without a color has none; the map draws it in its default color.
 function Swatch({ color }) {
-  return <span aria-hidden="true" className="swatch" style={{ backgroundColor: color }} />;
+  return color ? <span aria-hidden="true" className="swatch" style={{ backgroundColor: color }} /> : null;
 }
 
 /**
@@ -50,7 +53,9 @@ export default function SeatingPicker({ event, tickets, reserve }) {
 
   const places = useMemo(() => (summary ? getPlaces(summary, tickets) : []), [summary, tickets]);
   const byId = useMemo(() => placesById(places), [places]);
-  const colors = useMemo(() => ticketColors(tickets), [tickets]);
+  // The organizer's colors: one per plan category on the map, and each ticket's for the legend and basket.
+  const categoryColors = useMemo(() => getCategoryColors(summary?.plan), [summary]);
+  const colors = useMemo(() => getTicketDefinitionColors(summary?.plan), [summary]);
 
   const loadMap = useCallback(async () => {
     setLoading(true);
@@ -142,7 +147,7 @@ export default function SeatingPicker({ event, tickets, reserve }) {
         className="seat-map"
         style={{ height: 420 }}
         placesStock={getPlanStock(summary.plan, places, selection)}
-        categoryColors={categoryColors(summary.plan, colors)}
+        categoryColors={categoryColors}
         selectedPlaceIds={getSelectedPlanPlaceIds(selection, byId)}
         onPlaceActivate={(place) => togglePlace(place.id)}
       />
