@@ -79,20 +79,33 @@ export function issueMessage(issues) {
   return ISSUE_COPY[issue.code] ?? 'Check your tickets and try again.';
 }
 
+const SALES_OFF = "Ticket sales aren't switched on yet.";
+
 const RESERVATION_COPY = {
   PLACE_RESERVED: 'Some of your seats were just taken. The map is updated, pick again.',
   TICKETS_UNAVAILABLE: 'Those tickets just sold out. Please pick again.',
   TICKET_DEFINITION_HIDDEN: 'One of your tickets is no longer on sale. Please pick again.',
   TICKET_DEFINITION_NOT_FOUND: 'One of your tickets is no longer on sale. Please pick again.',
+  TICKET_SALE_NOT_STARTED: 'One of your tickets is not on sale yet. Please pick again.',
+  TICKET_LIMIT_PER_ORDER_EXCEEDED: "That's more tickets than one order allows.",
+  TICKET_QUANTITY_INVALID: "That's more tickets than one order allows.",
+  INVALID_GUEST_PRICE: 'Your amount is below the minimum.',
+  REGISTRATION_CLOSED: 'Registration for this event is closed.',
+  NO_PAYMENT_METHOD_CONFIGURED: `${SALES_OFF} The organizer needs to connect a payment method.`,
   UNSUPPORTED_PRICING_OPTION: 'That price is no longer offered. Please pick again.',
 };
 
 /** Visitor copy for a failed createTicketReservation, from its code (getReservationErrorCode). */
-export function reservationMessage(code, error) {
-  if (RESERVATION_COPY[code]) return RESERVATION_COPY[code];
-  // No payment method yet: the package reports SOMETHING_WENT_WRONG, the message says why.
-  if (/payment method|not configured|premium/i.test(error?.message ?? '')) {
-    return "Ticket sales aren't switched on yet. The organizer needs to connect a payment method.";
-  }
-  return 'Could not reserve tickets. Please try again.';
+export function reservationMessage(code) {
+  return RESERVATION_COPY[code] ?? 'Could not reserve tickets. Please try again.';
+}
+
+const CHECKOUT_UNAVAILABLE_COPY = {
+  PREMIUM_REQUIRED: `${SALES_OFF} The organizer needs to upgrade the site to sell tickets.`,
+  NO_PAYMENT_METHOD: `${SALES_OFF} The organizer needs to connect a payment method.`,
+};
+
+/** Visitor copy for why Wix's checkout can't take a paid order (getCheckoutUnavailableReason). */
+export function checkoutUnavailableMessage(reason) {
+  return CHECKOUT_UNAVAILABLE_COPY[reason] ?? '';
 }

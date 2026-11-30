@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { ticketDefinitionsV2, ticketReservations, rsvpV2 } from '@wix/events';
+import { orders, ticketDefinitionsV2, ticketReservations, rsvpV2 } from '@wix/events';
 import { redirects } from '@wix/redirects';
 import { media } from '@wix/sdk';
 import { BUSINESS_NAME } from '../utils/constants';
 import {
+  getCheckoutUnavailableReason,
   getOrderLimit,
   getPricingOptions,
   getReservationErrorCode,
@@ -17,7 +18,7 @@ import {
   setTicketDonation,
   setTicketQuantity,
 } from '@wix/events-registration-core';
-import { issueMessage, money, priceLabel, reservationMessage, saleLabel } from '../utils/tickets';
+import { checkoutUnavailableMessage, issueMessage, money, priceLabel, reservationMessage, saleLabel } from '../utils/tickets';
 import SeatingPicker from './SeatingPicker.jsx';
 import TotalRows from './TotalRows.jsx';
 
@@ -31,9 +32,16 @@ function imgSrc(mainImage, w = 1000, h = 1000) {
 /**
  * Reserve the ticket lines (held for a few minutes), then send the guest to the Wix-hosted
  * checkout, which collects their details and payment and lists any seats. Runs in the browser:
- * the return URLs need the site's origin.
+ * the return URLs need the site's origin. Returns visitor copy instead, without reserving, when
+ * Wix's checkout can't take this paid order: no premium plan that sells tickets, or no payment
+ * method.
  */
-async function reserveAndCheckout(event, tickets) {
+async function reserveAndCheckout(event, tickets, invoice) {
+  // Unreadable options don't block: the reservation still reports a missing payment method.
+  const options = await orders.getCheckoutOptions().catch(() => undefined);
+  const unavailable = getCheckoutUnavailableReason(options, invoice);
+  if (unavailable) return checkoutUnavailableMessage(unavailable);
+
   const reservation = await ticketReservations.createTicketReservation({ tickets });
   const origin = window.location.origin;
   const { redirectSession } = await redirects.createRedirectSession({
@@ -82,10 +90,11 @@ function TierPicker({ event, tickets }) {
     if ('issues' in result) { setError(issueMessage(result.issues)); return; }
     setReserving(true);
     try {
-      await reserveAndCheckout(event, result.tickets);
+      const unavailable = await reserveAndCheckout(event, result.tickets, getTicketSelectionInvoice(event, tickets, selection));
+      if (unavailable) setError(unavailable);
     } catch (e) {
       console.error(e);
-      setError(reservationMessage(getReservationErrorCode(e), e));
+      setError(reservationMessage(getReservationErrorCode(e)));
     } finally {
       setReserving(false);
     }
@@ -147,7 +156,7 @@ function TicketPicker({ event }) {
 
   if (tickets === null) return <p className="muted">Loading tickets…</p>;
   if (tickets.length === 0) return <p className="muted">Tickets aren't available yet.</p>;
-  if (event.seating) return <SeatingPicker event={event} tickets={tickets} reserve={(lines) => reserveAndCheckout(event, lines)} />;
+  if (event.seating) return <SeatingPicker event={event} tickets={tickets} reserve={(lines, invoice) => reserveAndCheckout(event, lines, invoice)} />;
   return <TierPicker event={event} tickets={tickets} />;
 }
 

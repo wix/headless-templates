@@ -112,11 +112,12 @@ export default function SeatingPicker({ event, tickets, reserve }) {
     if ('issues' in result) { setError(issueMessage(result.issues)); return; }
     setReserving(true);
     try {
-      await reserve(result.tickets);
+      const unavailable = await reserve(result.tickets, getPlaceSelectionInvoice(event, tickets, selection));
+      if (unavailable) setError(unavailable);
     } catch (e) {
       console.error(e);
       const code = getReservationErrorCode(e);
-      setError(reservationMessage(code, e));
+      setError(reservationMessage(code));
       if (isAvailabilityError(code)) await loadMap();
     } finally {
       setReserving(false);
