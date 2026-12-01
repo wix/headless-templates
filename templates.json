@@ -53,7 +53,7 @@
       "name": "events",
       "title": "Events (Wix Events)",
       "subtitle": "Event listings, RSVP, and ticketed registration",
-      "siteTemplateId": "cac192bb-6c63-4758-bb7e-1c490bfbf86d",
+      "siteTemplateId": "985deb2b-2eec-43bc-8eb8-27729ff27e72",
       "gitPath": "astro/events",
       "vibeCompatible": false
     },
