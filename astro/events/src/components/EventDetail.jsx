@@ -143,8 +143,7 @@ function TierPicker({ event, tickets }) {
 }
 
 /* ─── Ticket Picker (TICKETING events) ──────────────────────────────────── */
-// A seated event sells places on its seating map; it never sells ticket quantities, because Wix
-// would issue tickets that hold no seat. Any other ticketed event sells ticket quantities.
+// A seated event sells places on its seating map. Any other ticketed event sells ticket quantities.
 function TicketPicker({ event }) {
   const [tickets, setTickets] = useState(null);
 
