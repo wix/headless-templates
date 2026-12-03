@@ -30,6 +30,19 @@ import { placeLabel, placesById } from '../utils/seating';
 import { issueMessage, money, priceLabel, reservationMessage, saleLabel } from '../utils/tickets';
 import TotalRows from './TotalRows.jsx';
 
+// A 3D model of the plan's hall, when the project has one: src/venues/<planId>/index.ts exporting
+// Seating3DViewer and isWebGLAvailable (@wix/seating-3d-viewer), build and anchors. It loads on
+// demand, so a site without a model ships none of the 3D code.
+const venues = import.meta.glob('../venues/*/index.ts');
+
+function useVenue(planId) {
+  const [venue, setVenue] = useState(null);
+  useEffect(() => {
+    venues[`../venues/${planId}/index.ts`]?.().then((v) => v.isWebGLAvailable() && setVenue(v), () => {});
+  }, [planId]);
+  return venue;
+}
+
 // A category the organizer left without a color has none; the map draws it in its default color.
 function Swatch({ color }) {
   return color ? <span aria-hidden="true" className="swatch" style={{ backgroundColor: color }} /> : null;
@@ -41,7 +54,8 @@ function Swatch({ color }) {
  * with their prices, and the order total. A seat or a whole table is toggled on the map; an area
  * takes a quantity per price. Each place sells the ticket its category maps to, and a whole table
  * is one ticket per seat. @wix/events-registration-core decides what can be picked, what it costs
- * and the reservation lines. A place taken meanwhile reloads the map.
+ * and the reservation lines. A place taken meanwhile reloads the map. With a 3D model of the hall
+ * the map has a second view over the same picks: 3D first, 2D where WebGL is missing.
  */
 export default function SeatingPicker({ event, tickets, reserve }) {
   const orderLimit = getOrderLimit(event);
@@ -50,6 +64,8 @@ export default function SeatingPicker({ event, tickets, reserve }) {
   const [selection, setSelection] = useState([]);
   const [reserving, setReserving] = useState(false);
   const [error, setError] = useState('');
+  const venue = useVenue(summary?.plan?._id);
+  const [view, setView] = useState('3d');
 
   const places = useMemo(() => (summary ? getPlaces(summary, tickets) : []), [summary, tickets]);
   const byId = useMemo(() => placesById(places), [places]);
@@ -130,6 +146,14 @@ export default function SeatingPicker({ event, tickets, reserve }) {
   const mapTickets = tickets.filter((t) => places.some((p) => p.ticket._id === t._id));
   const picked = [...new Set(selection.map((s) => s.placeId))].map((id) => byId[id]).filter(Boolean);
   const count = getPlaceSelectionQuantity(selection);
+  const in3d = Boolean(venue) && view === '3d';
+  const map = {
+    plan: summary.plan,
+    placesStock: getPlanStock(summary.plan, places, selection),
+    categoryColors,
+    selectedPlaceIds: getSelectedPlanPlaceIds(selection, byId),
+    onPlaceActivate: (place) => togglePlace(place.id),
+  };
 
   return (
     <div>
@@ -143,15 +167,27 @@ export default function SeatingPicker({ event, tickets, reserve }) {
         ))}
       </ul>
 
-      <SeatingPlanViewer
-        plan={summary.plan}
-        className="seat-map"
-        style={{ height: 420 }}
-        placesStock={getPlanStock(summary.plan, places, selection)}
-        categoryColors={categoryColors}
-        selectedPlaceIds={getSelectedPlanPlaceIds(selection, byId)}
-        onPlaceActivate={(place) => togglePlace(place.id)}
-      />
+      {venue && (
+        <div role="group" aria-label="Seat map view" style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+          {[true, false].map((is3d) => (
+            <button key={String(is3d)} type="button" className="link-btn" aria-pressed={in3d === is3d} style={{ fontWeight: in3d === is3d ? 700 : 400 }} onClick={() => setView(is3d ? '3d' : '2d')}>
+              {is3d ? '3D hall' : '2D map'}
+            </button>
+          ))}
+        </div>
+      )}
+      {in3d ? (
+        <venue.Seating3DViewer
+          {...map}
+          venue={venue}
+          className="seat-map"
+          style={{ height: 'min(520px, 75svh)', overflow: 'hidden' }}
+          describePlace={(place) => byId[place.id] && (saleLabel(byId[place.id].ticket, event) || priceLabel(byId[place.id].ticket))}
+          onError={() => setView('2d')}
+        />
+      ) : (
+        <SeatingPlanViewer {...map} className="seat-map" style={{ height: 420 }} />
+      )}
       <p className="muted" style={{ marginTop: 8 }}>
         Pick your seats on the map, up to {orderLimit} tickets per order. A table sold whole counts one ticket per seat.
       </p>
